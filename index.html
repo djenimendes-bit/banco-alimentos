@@ -34,6 +34,27 @@
   .toast.erro { background: var(--erro); }
   .topo { display: flex; justify-content: space-between; align-items: center; }
   .topo small { color: #555; }
+  .abas { display: flex; gap: 6px; margin-bottom: 12px; }
+  .aba { flex: 1; font-size: 17px; padding: 12px 6px; border: 2px solid var(--borda); border-radius: 8px; background: #fff; cursor: pointer; }
+  .aba.ativa { background: var(--verde); border-color: var(--verde); color: #fff; font-weight: 700; }
+  .resumo { display: flex; gap: 8px; flex-wrap: wrap; }
+  .kpi { flex: 1 1 100px; background: var(--cinza); border-radius: 8px; padding: 8px 10px; }
+  .kpi b { display: block; font-size: 22px; }
+  .kpi span { font-size: 13px; color: #555; }
+  .item { background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .item-topo { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .item-nome { font-weight: 700; }
+  .item-sub { font-size: 14px; color: #555; }
+  .item-qtd { text-align: right; white-space: nowrap; font-weight: 700; }
+  .item-qtd small { display: block; font-weight: 400; color: #555; font-size: 13px; }
+  .lotes { margin-top: 8px; border-top: 1px solid var(--borda); padding-top: 6px; font-size: 16px; }
+  .lote { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 13px; font-weight: 700; margin-left: 6px; }
+  .tag.vermelho { background: #fde8e8; color: #b71c1c; }
+  .tag.laranja { background: #fff0dc; color: #b45309; }
+  .tag.amarelo { background: #fff9c4; color: #7a6a00; }
+  .tag.ok { background: #e8f5e9; color: var(--verde-esc); }
+  .grupo-titulo { font-size: 18px; font-weight: 700; margin: 14px 2px 6px; }
   @media (max-width: 520px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -50,6 +71,35 @@
   </section>
 
   <div id="app" hidden>
+    <nav class="abas">
+      <button class="aba ativa" data-tela="Entrada">Entrada</button>
+      <button class="aba" data-tela="Estoque">Estoque</button>
+      <button class="aba" data-tela="Venc">Vencimentos</button>
+    </nav>
+
+    <div id="telaEstoque" hidden>
+      <section class="card">
+        <div class="resumo" id="resumoEstoque"></div>
+        <div class="grid2">
+          <div><label for="busca">Buscar</label><input id="busca" type="search" placeholder="nome, marca ou código"></div>
+          <div><label for="filtroCat">Categoria</label><select id="filtroCat"></select></div>
+        </div>
+        <button id="btnAtualizaEstoque" class="btn sec" style="margin-top:10px">↻ Atualizar</button>
+        <p id="statusEstoque" class="status"></p>
+      </section>
+      <div id="listaEstoque"></div>
+    </div>
+
+    <div id="telaVenc" hidden>
+      <section class="card">
+        <div class="resumo" id="resumoVenc"></div>
+        <button id="btnAtualizaVenc" class="btn sec">↻ Atualizar</button>
+        <p id="statusVenc" class="status"></p>
+      </section>
+      <div id="listaVenc"></div>
+    </div>
+
+    <div id="telaEntrada">
     <section class="card">
       <div id="leitor"></div>
       <p id="msgCamera" class="status"></p>
@@ -98,6 +148,7 @@
       <button id="btnSalvar" class="btn grande">Registrar entrada</button>
       <button id="btnCancelar" class="btn sec">Cancelar</button>
     </section>
+    </div>
   </div>
 
   <div id="toast" class="toast" hidden></div>
@@ -141,6 +192,7 @@
       preencher($('categoria'), cfg.categorias, '— escolha —');
       preencher($('unidade'), cfg.unidades, '—');
       preencher($('doadorTipo'), cfg.tiposDoador);
+      preencher($('filtroCat'), cfg.categorias, 'Todas');
       preencherDoadores(cfg.doadores);
     }).catch(function (e) {
       if (/incorreto/.test(e.message)) { guardar('ba_pin', ''); $('app').hidden = true; $('acesso').hidden = false; toast(e.message, true); }
@@ -255,7 +307,102 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /* ---------- abas: estoque e vencimentos ---------- */
+  let estoque = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function dataBr(iso) { return iso ? iso.split('-').reverse().join('/') : 'sem validade'; }
+  function num(n) { return Number(n).toLocaleString('pt-BR'); }
+
+  function faixa(dias, al) {
+    if (dias === null) return { cls: 'ok', txt: 'sem validade', ordem: 9 };
+    if (dias < 0) return { cls: 'vermelho', txt: 'vencido há ' + (-dias) + ' d', ordem: 0 };
+    if (dias <= al.laranja) return { cls: 'laranja', txt: dias === 0 ? 'vence hoje' : 'vence em ' + dias + ' d', ordem: 1 };
+    if (dias <= al.amarelo) return { cls: 'amarelo', txt: 'vence em ' + dias + ' d', ordem: 2 };
+    return { cls: 'ok', txt: 'ok', ordem: 3 };
+  }
+
+  function mostrarTela(t) {
+    ['Entrada', 'Estoque', 'Venc'].forEach(function (n) { $('tela' + n).hidden = n !== t; });
+    document.querySelectorAll('.aba').forEach(function (b) { b.classList.toggle('ativa', b.dataset.tela === t); });
+    if (t === 'Entrada') { if ($('form').hidden && !ocupado) retomarCamera(); }
+    else { pausarCamera(); carregarEstoque(t); }
+  }
+
+  function carregarEstoque(t) {
+    const st = $(t === 'Venc' ? 'statusVenc' : 'statusEstoque');
+    st.textContent = 'Carregando…'; st.className = 'status';
+    api('listarEstoque').then(function (d) {
+      estoque = d; st.textContent = '';
+      if (t === 'Venc') desenharVenc(); else desenharEstoque();
+    }).catch(function (e) { st.textContent = e.message; st.className = 'status erro'; });
+  }
+
+  function desenharEstoque() {
+    const termo = $('busca').value.trim().toLowerCase(), cat = $('filtroCat').value;
+    const lista = estoque.produtos.filter(function (p) {
+      if (cat && p.categoria !== cat) return false;
+      return !termo || (p.nome + ' ' + p.marca + ' ' + p.ean).toLowerCase().indexOf(termo) >= 0;
+    });
+    let un = 0, kg = 0, semPeso = 0;
+    lista.forEach(function (p) { un += p.total; if (p.kg === null) semPeso++; else kg += p.kg; });
+    $('resumoEstoque').innerHTML =
+      '<div class="kpi"><b>' + num(lista.length) + '</b><span>produtos</span></div>' +
+      '<div class="kpi"><b>' + num(un) + '</b><span>unidades</span></div>' +
+      '<div class="kpi"><b>' + num(Math.round(kg * 10) / 10) + '</b><span>kg' + (semPeso ? ' (' + semPeso + ' sem peso)' : '') + '</span></div>';
+
+    $('listaEstoque').innerHTML = lista.length ? lista.map(function (p, i) {
+      const prox = p.lotes[0], f = faixa(prox.dias, estoque.alertas);
+      const lotes = p.lotes.map(function (l) {
+        const fl = faixa(l.dias, estoque.alertas);
+        return '<div class="lote"><span>' + dataBr(l.validade) + '<span class="tag ' + fl.cls + '">' + fl.txt + '</span>' +
+          (l.local ? ' · ' + esc(l.local) : '') + '</span><b>' + num(l.quantidade) + ' un</b></div>';
+      }).join('');
+      return '<div class="item" data-i="' + i + '"><div class="item-topo">' +
+        '<div><div class="item-nome">' + esc(p.nome) + '</div><div class="item-sub">' + esc(p.marca) +
+        (p.categoria ? ' · ' + esc(p.categoria) : '') + '<span class="tag ' + f.cls + '">' + f.txt + '</span></div></div>' +
+        '<div class="item-qtd">' + num(p.total) + ' un<small>' + (p.kg !== null ? num(p.kg) + ' kg' : '— kg') + '</small></div></div>' +
+        '<div class="lotes" hidden>' + lotes + '</div></div>';
+    }).join('') : '<div class="card">Nada encontrado no estoque.</div>';
+  }
+
+  function desenharVenc() {
+    const al = estoque.alertas, grupos = { 0: [], 1: [], 2: [] };
+    estoque.produtos.forEach(function (p) {
+      p.lotes.forEach(function (l) {
+        const f = faixa(l.dias, al);
+        if (f.ordem <= 2) grupos[f.ordem].push({ p: p, l: l, f: f });
+      });
+    });
+    const titulos = { 0: '🔴 Vencidos', 1: '🟠 Vencem em até ' + al.laranja + ' dias', 2: '🟡 Vencem em até ' + al.amarelo + ' dias' };
+    $('resumoVenc').innerHTML = [0, 1, 2].map(function (o) {
+      return '<div class="kpi"><b>' + grupos[o].length + '</b><span>' + titulos[o].replace(/^\S+ /, '') + '</span></div>';
+    }).join('');
+    $('listaVenc').innerHTML = [0, 1, 2].map(function (o) {
+      if (!grupos[o].length) return '';
+      grupos[o].sort(function (a, b) { return a.l.dias - b.l.dias; });
+      return '<div class="grupo-titulo">' + titulos[o] + '</div>' + grupos[o].map(function (x) {
+        return '<div class="item"><div class="item-topo"><div><div class="item-nome">' + esc(x.p.nome) + '</div>' +
+          '<div class="item-sub">' + esc(x.p.marca) + ' · ' + dataBr(x.l.validade) + '<span class="tag ' + x.f.cls + '">' + x.f.txt + '</span>' +
+          (x.l.local ? ' · ' + esc(x.l.local) : '') + '</div></div><div class="item-qtd">' + num(x.l.quantidade) + ' un</div></div></div>';
+      }).join('');
+    }).join('') || '<div class="card">Nenhum lote vencido ou perto de vencer. 👍</div>';
+  }
+
   /* ---------- eventos ---------- */
+  document.querySelectorAll('.aba').forEach(function (b) { b.addEventListener('click', function () { mostrarTela(b.dataset.tela); }); });
+  $('busca').addEventListener('input', function () { if (estoque) desenharEstoque(); });
+  $('filtroCat').addEventListener('change', function () { if (estoque) desenharEstoque(); });
+  $('btnAtualizaEstoque').addEventListener('click', function () { carregarEstoque('Estoque'); });
+  $('btnAtualizaVenc').addEventListener('click', function () { carregarEstoque('Venc'); });
+  $('listaEstoque').addEventListener('click', function (e) {
+    const topo = e.target.closest('.item-topo');
+    if (topo) { const l = topo.parentNode.querySelector('.lotes'); l.hidden = !l.hidden; }
+  });
   $('btnEntrar').addEventListener('click', function () {
     const n = $('inNome').value.trim(), p = $('inPin').value.trim();
     if (!n || !p) { toast('Preencha nome e código de acesso.', true); return; }
