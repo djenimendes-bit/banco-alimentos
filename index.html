@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Banco de Alimentos</title>
+<style>
+  :root { --verde: #2e7d32; --verde-esc: #1b5e20; --cinza: #f3f4f6; --borda: #d1d5db; --erro: #c62828; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, Arial, sans-serif; font-size: 18px; background: var(--cinza); color: #111; }
+  main { max-width: 720px; margin: 0 auto; padding: 12px; }
+  h1 { font-size: 24px; margin: 6px 0 12px; color: var(--verde-esc); }
+  .card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  label { display: block; font-weight: 600; margin: 10px 0 4px; }
+  input, select { width: 100%; font-size: 20px; padding: 12px; border: 2px solid var(--borda); border-radius: 8px; background: #fff; }
+  input:focus, select:focus { outline: none; border-color: var(--verde); }
+  .linha { display: flex; gap: 8px; flex-wrap: wrap; }
+  .linha input { flex: 1 1 200px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; align-items: end; }
+  .check label { display: flex; align-items: center; gap: 8px; padding: 14px 0; }
+  .check input { width: 24px; height: 24px; }
+  hr { border: 0; border-top: 1px solid var(--borda); margin: 14px 0 2px; }
+  .btn { font-size: 18px; padding: 12px 18px; border: 0; border-radius: 8px; background: var(--verde); color: #fff; cursor: pointer; }
+  .btn.sec { background: #e5e7eb; color: #111; }
+  .btn.grande { width: 100%; font-size: 22px; padding: 16px; margin-top: 14px; }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  #btnCancelar { width: 100%; margin-top: 8px; }
+  .status { min-height: 24px; margin: 8px 0 0; font-weight: 600; }
+  .status.erro { color: var(--erro); }
+  #leitor { width: 100%; border-radius: 8px; overflow: hidden; background: #000; }
+  .selo { background: #e8f5e9; color: var(--verde-esc); padding: 4px 10px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+  .toast { position: fixed; left: 12px; right: 12px; bottom: 12px; background: var(--verde-esc); color: #fff; padding: 16px; border-radius: 10px; text-align: center; font-weight: 600; z-index: 9; }
+  .toast.erro { background: var(--erro); }
+  .topo { display: flex; justify-content: space-between; align-items: center; }
+  .topo small { color: #555; }
+  @media (max-width: 520px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="topo"><h1>Entrada de doação</h1><small id="quem"></small></div>
+
+  <section class="card" id="acesso" hidden>
+    <label for="inNome">Seu nome</label>
+    <input id="inNome" type="text" autocomplete="name">
+    <label for="inPin">Código de acesso</label>
+    <input id="inPin" type="password" autocomplete="off">
+    <button id="btnEntrar" class="btn grande">Entrar</button>
+  </section>
+
+  <div id="app" hidden>
+    <section class="card">
+      <div id="leitor"></div>
+      <p id="msgCamera" class="status"></p>
+      <button id="btnCamera" class="btn sec" hidden>📷 Ligar câmera</button>
+      <label for="codigo">Ou digite / use o leitor USB</label>
+      <div class="linha">
+        <input id="codigo" type="text" inputmode="numeric" autocomplete="off" placeholder="Código de barras + Enter">
+        <button id="btnBuscar" class="btn">Buscar</button>
+      </div>
+      <p id="status" class="status"></p>
+    </section>
+
+    <section class="card" id="form" hidden>
+      <span id="fonte" class="selo"></span>
+      <label for="nome">Produto</label>
+      <input id="nome" type="text">
+
+      <div class="grid2">
+        <div><label for="marca">Marca</label><input id="marca" type="text"></div>
+        <div><label for="categoria">Categoria</label><select id="categoria"></select></div>
+      </div>
+
+      <div class="grid3">
+        <div><label for="conteudo">Conteúdo</label><input id="conteudo" type="number" step="any" min="0"></div>
+        <div><label for="unidade">Unidade</label><select id="unidade"></select></div>
+        <div class="check"><label><input id="perecivel" type="checkbox"> Perecível</label></div>
+      </div>
+
+      <hr>
+
+      <div class="grid2">
+        <div><label for="validade">Validade</label><input id="validade" type="date"></div>
+        <div><label for="quantidade">Quantidade</label><input id="quantidade" type="number" min="1" step="1" value="1"></div>
+      </div>
+
+      <label for="doador">Doador</label>
+      <select id="doador"></select>
+      <div id="novoDoador" class="grid2" hidden>
+        <div><label for="doadorNome">Nome</label><input id="doadorNome" type="text"></div>
+        <div><label for="doadorTipo">Tipo</label><select id="doadorTipo"></select></div>
+      </div>
+
+      <label for="local">Local (opcional)</label>
+      <input id="local" type="text" placeholder="ex.: prateleira A2">
+
+      <button id="btnSalvar" class="btn grande">Registrar entrada</button>
+      <button id="btnCancelar" class="btn sec">Cancelar</button>
+    </section>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+</main>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+  // URL do app da Web (Apps Script > Implantar > App da Web), terminada em /exec.
+  const API_URL = 'https://script.google.com/macros/s/AKfycbx-VK8m90R7FUcAdHg2SOKwDlnCO6ot260mF5zaYJXhWdsj-nP7-2_EELUAuqTgUsTQ/exec';
+  const NOVO = '__novo__';
+  const $ = function (id) { return document.getElementById(id); };
+
+  let qr = null, produtoAtual = null, ocupado = false, ultimaLeitura = { codigo: '', t: 0 };
+  let pin = '', nome = '';
+
+  function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function ler(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+
+  function status(msg, erro) { $('status').textContent = msg || ''; $('status').className = 'status' + (erro ? ' erro' : ''); }
+  function toast(msg, erro) {
+    const t = $('toast'); t.textContent = msg; t.className = 'toast' + (erro ? ' erro' : ''); t.hidden = false;
+    setTimeout(function () { t.hidden = true; }, 3000);
+  }
+  function bip() { try { if (navigator.vibrate) navigator.vibrate(80); } catch (e) {} }
+
+  /* ---------- API ---------- */
+  async function api(acao, dados) {
+    const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ acao: acao, pin: pin, dados: dados }) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.erro || 'Erro no servidor.');
+    return j.dados;
+  }
+
+  /* ---------- acesso ---------- */
+  function iniciar() {
+    pin = ler('ba_pin'); nome = ler('ba_nome');
+    if (!pin || !nome) { $('acesso').hidden = false; return; }
+    $('acesso').hidden = true; $('app').hidden = false; $('quem').textContent = nome;
+    api('carregarConfig').then(function (cfg) {
+      preencher($('categoria'), cfg.categorias, '— escolha —');
+      preencher($('unidade'), cfg.unidades, '—');
+      preencher($('doadorTipo'), cfg.tiposDoador);
+      preencherDoadores(cfg.doadores);
+      ligarCamera();
+    }).catch(function (e) {
+      if (/incorreto/.test(e.message)) { guardar('ba_pin', ''); $('app').hidden = true; $('acesso').hidden = false; toast(e.message, true); }
+      else status(e.message, true);
+    });
+  }
+
+  function preencher(sel, valores, vazio) {
+    sel.innerHTML = '';
+    if (vazio) sel.add(new Option(vazio, ''));
+    valores.forEach(function (v) { sel.add(new Option(v, v)); });
+  }
+  function preencherDoadores(lista, selecionar) {
+    const s = $('doador'); s.innerHTML = '';
+    s.add(new Option('Anônimo', ''));
+    lista.forEach(function (d) { s.add(new Option(d.nome, d.id)); });
+    s.add(new Option('+ Novo doador…', NOVO));
+    if (selecionar !== undefined) s.value = selecionar;
+  }
+
+  /* ---------- câmera ao vivo ---------- */
+  function ligarCamera() {
+    $('btnCamera').hidden = true; $('msgCamera').textContent = '';
+    if (typeof Html5Qrcode === 'undefined') { $('msgCamera').textContent = 'Leitor não carregou. Use a digitação.'; return; }
+    const f = Html5QrcodeSupportedFormats;
+    qr = new Html5Qrcode('leitor', { formatsToSupport: [f.EAN_13, f.EAN_8, f.UPC_A, f.UPC_E], experimentalFeatures: { useBarCodeDetectorIfSupported: true } });
+    qr.start({ facingMode: 'environment' },
+      { fps: 12, qrbox: { width: 300, height: 140 }, videoConstraints: { facingMode: 'environment', width: { ideal: 1280 } } },
+      aoLer, function () {})
+      .catch(function (e) {
+        $('msgCamera').textContent = 'Câmera indisponível: ' + (e && e.message ? e.message : e) + '. Permita o acesso à câmera ou use a digitação.';
+        $('msgCamera').className = 'status erro';
+        $('btnCamera').hidden = false;
+      });
+  }
+
+  function aoLer(texto) {
+    const agora = Date.now();
+    if (ocupado || (texto === ultimaLeitura.codigo && agora - ultimaLeitura.t < 2500)) return;
+    ultimaLeitura = { codigo: texto, t: agora };
+    bip();
+    $('codigo').value = texto;
+    buscar(texto);
+  }
+
+  function pausarCamera() { try { if (qr) qr.pause(true); } catch (e) {} }
+  function retomarCamera() { try { if (qr) qr.resume(); } catch (e) {} }
+
+  /* ---------- busca ---------- */
+  function buscar(valor) {
+    const v = String(valor || $('codigo').value).trim();
+    if (!v || ocupado) return;
+    ocupado = true; status('Buscando…'); pausarCamera();
+    api('buscarProduto', v).then(aoBuscar).catch(function (e) {
+      status(e.message, true); ocupado = false; retomarCamera();
+    });
+  }
+
+  function aoBuscar(r) {
+    if (r.status === 'invalido') {
+      status('Código inválido (' + (r.ean || 'vazio') + '). Tente de novo.', true);
+      ocupado = false; retomarCamera(); return;
+    }
+    produtoAtual = r.produto || { ean: r.ean, fonte: 'manual' };
+    produtoAtual.ean = r.ean;
+    status(r.aviso ? r.aviso : '', !!r.aviso);
+    mostrarForm({ local: 'Já no catálogo', externo: 'Open Food Facts — confira', novo: 'Produto novo — preencha o nome' }[r.status]);
+  }
+
+  function mostrarForm(rotulo) {
+    const p = produtoAtual;
+    $('form').hidden = false; $('fonte').textContent = rotulo;
+    $('nome').value = p.nome || ''; $('marca').value = p.marca || '';
+    $('categoria').value = p.categoria || ''; $('conteudo').value = p.conteudo || '';
+    $('unidade').value = p.unidade_medida || ''; $('perecivel').checked = !!p.perecivel;
+    $('validade').value = ''; $('quantidade').value = 1;
+    $('form').scrollIntoView({ behavior: 'smooth' });
+    (p.nome ? $('validade') : $('nome')).focus();
+  }
+
+  /* ---------- salvar ---------- */
+  function salvar() {
+    const novoDoador = $('doador').value === NOVO;
+    const dados = {
+      produto: { id: produtoAtual.id, ean: produtoAtual.ean, nome: $('nome').value, marca: $('marca').value,
+        categoria: $('categoria').value, unidade_medida: $('unidade').value, conteudo: $('conteudo').value,
+        perecivel: $('perecivel').checked, fonte: produtoAtual.fonte, imagem_url: produtoAtual.imagem_url },
+      validade: $('validade').value, quantidade: $('quantidade').value,
+      doador: novoDoador ? { nome: $('doadorNome').value, tipo: $('doadorTipo').value } : { id: $('doador').value },
+      local: $('local').value, usuario: nome
+    };
+    if (novoDoador && !dados.doador.nome.trim()) { toast('Informe o nome do doador.', true); return; }
+
+    $('btnSalvar').disabled = true;
+    api('registrarEntrada', dados).then(function (r) {
+      $('btnSalvar').disabled = false;
+      toast('Registrado: ' + dados.quantidade + ' × ' + dados.produto.nome);
+      if (novoDoador) {
+        return api('carregarConfig').then(function (cfg) {
+          preencherDoadores(cfg.doadores, r.doadorId); $('novoDoador').hidden = true; $('doadorNome').value = '';
+        });
+      }
+    }).then(proximo).catch(function (e) {
+      $('btnSalvar').disabled = false; toast(e.message, true);
+    });
+  }
+
+  // Volta à câmera para o próximo item; o doador escolhido permanece.
+  function proximo() {
+    produtoAtual = null; $('form').hidden = true; $('codigo').value = ''; status('');
+    ocupado = false; retomarCamera();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ---------- eventos ---------- */
+  $('btnEntrar').addEventListener('click', function () {
+    const n = $('inNome').value.trim(), p = $('inPin').value.trim();
+    if (!n || !p) { toast('Preencha nome e código de acesso.', true); return; }
+    guardar('ba_nome', n); guardar('ba_pin', p); iniciar();
+  });
+  $('codigo').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); buscar(); } });
+  $('btnBuscar').addEventListener('click', function () { buscar(); });
+  $('btnCamera').addEventListener('click', ligarCamera);
+  $('btnSalvar').addEventListener('click', salvar);
+  $('btnCancelar').addEventListener('click', proximo);
+  $('doador').addEventListener('change', function () { $('novoDoador').hidden = $('doador').value !== NOVO; });
+
+  iniciar();
+</script>
+</body>
+</html>
