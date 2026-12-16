@@ -106,7 +106,7 @@
 <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
   // URL do app da Web (Apps Script > Implantar > App da Web), terminada em /exec.
-  const API_URL = 'https://script.google.com/macros/s/AKfycbx-VK8m90R7FUcAdHg2SOKwDlnCO6ot260mF5zaYJXhWdsj-nP7-2_EELUAuqTgUsTQ/exec';
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwntXJ5xXp0mnMHGU0TyIyzk0JXlExW94vQ4z5H1wXkVdixLDV8PIjYmKochlnFNAYf/exec';
   const NOVO = '__novo__';
   const $ = function (id) { return document.getElementById(id); };
 
@@ -136,15 +136,15 @@
     pin = ler('ba_pin'); nome = ler('ba_nome');
     if (!pin || !nome) { $('acesso').hidden = false; return; }
     $('acesso').hidden = true; $('app').hidden = false; $('quem').textContent = nome;
+    ligarCamera();
     api('carregarConfig').then(function (cfg) {
       preencher($('categoria'), cfg.categorias, '— escolha —');
       preencher($('unidade'), cfg.unidades, '—');
       preencher($('doadorTipo'), cfg.tiposDoador);
       preencherDoadores(cfg.doadores);
-      ligarCamera();
     }).catch(function (e) {
       if (/incorreto/.test(e.message)) { guardar('ba_pin', ''); $('app').hidden = true; $('acesso').hidden = false; toast(e.message, true); }
-      else status(e.message, true);
+      else status('Falha ao falar com o servidor: ' + e.message, true);
     });
   }
 
